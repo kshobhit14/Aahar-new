@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Aahar – AI Powered Nutrition Advisor</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Open+Sans:wght@400;500&display=swap" rel="stylesheet">
+
+  <!-- PDF.js + Tesseract.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://unpkg.com/tesseract.js@v5.1.0/dist/tesseract.min.js"></script>
+
+  <style>
+    body { font-family: 'Open Sans', system-ui, sans-serif; }
+    h1, h2, h3 { font-family: 'Poppins', sans-serif; }
+
+    .hero-bg {
+      background: linear-gradient(135deg, rgba(224, 247, 250, 0.9) 0%, rgba(200, 230, 201, 0.9) 100%),
+                  url('https://thumbs.dreamstime.com/b/healthy-food-plate-divided-sections-fruits-vegetables-protein-grains-f-e-ae-ad-fae-ddec-dr-showing-high-resolution-425580700.jpg') center/cover no-repeat fixed;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero-bg::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: radial-gradient(circle at 20% 80%, rgba(76, 175, 80, 0.3) 0%, transparent 50%),
+                  radial-gradient(circle at 80% 20%, rgba(33, 150, 243, 0.3) 0%, transparent 50%);
+      animation: shimmer 6s ease-in-out infinite;
+    }
+    @keyframes shimmer {
+      0%, 100% { opacity: 0.7; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.05); }
+    }
+    .card-3d {
+      transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .card-3d:hover {
+      transform: translateY(-12px) rotateX(8deg) rotateY(10deg) scale(1.04);
+      box-shadow: 0 35px 60px -20px rgba(0,0,0,0.2);
+    }
+    .sidebar {
+      transform: translateX(100%);
+      transition: transform 0.4s ease-in-out;
+    }
+    .sidebar.open {
+      transform: translateX(0);
+    }
+    .floating-food {
+      position: absolute;
+      pointer-events: none;
+      animation: float3d 8s ease-in-out infinite;
+    }
+    @keyframes float3d {
+      0%, 100% { transform: translateY(0px) rotateZ(0deg) scale(1); }
+      50% { transform: translateY(-20px) rotateZ(180deg) scale(1.1); }
+    }
+    .food-img {
+      width: 120px; height: 120px; border-radius: 50%; box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+      object-fit: cover;
+    }
+    .upload-area {
+      border: 3px dashed #10b981;
+      transition: all 0.3s;
+    }
+    .upload-area.dragover {
+      background-color: #ecfdf5;
+      border-color: #059669;
+    }
+    /* Smooth Page Transitions */
+body {
+    opacity: 0;
+    transition: opacity 0.4s ease-in-out;
+}
+
+body.loaded {
+    opacity: 1;
+}
+
+/* Optional: Add a slight slide effect */
+.page-transition {
+    animation: fadeSlideIn 0.5s ease forwards;
+}
+
+@keyframes fadeSlideIn {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+  </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+<!-- NAVBAR -->
+<nav class="fixed top-0 left-0 right-0 z-50 bg-white/90 backdrop-blur-md shadow-sm">
+  <div class="max-w-7xl mx-auto px-5 lg:px-8 py-4 flex items-center justify-between">
+    <a href="index.html" class="text-3xl font-bold text-emerald-600 tracking-tight">Aahar</a>
+    
+    <div class="hidden md:flex items-center space-x-10 font-medium">
+      <a href="index.html" class="hover:text-emerald-600 transition">Home</a>
+      <a href="bmi-calculator.html" class="hover:text-emerald-600 transition">BMI Calculator</a>
+      <a href="food-label-scanner.html" class="hover:text-emerald-600 transition">Scan Food Label</a>
+      <a href="blog.html" class="hover:text-emerald-600 transition">Blog</a>
+      <a href="contact.html" class="hover:text-emerald-600 transition">Contact</a>
+    </div>
+
+    <div class="flex items-center space-x-4">
+      <button id="openAuthModalLogin" class="hidden sm:block px-5 py-2 rounded-full border-2 border-emerald-600 text-emerald-600 font-medium hover:bg-emerald-50 transition">Login</button>
+      <button id="openAuthModalSignup" class="px-6 py-2.5 rounded-full bg-emerald-600 text-white font-medium hover:bg-emerald-700 shadow-md hover:shadow-lg transition">Sign Up</button>
+      <button id="sidebarToggle" class="md:hidden text-2xl text-gray-700">☰</button>
+    </div>
+  </div>
+</nav>
+
+  <!-- HERO -->
+  <section class="hero-bg min-h-screen pt-28 pb-20 flex items-center relative overflow-hidden">
+
+    <div class="max-w-7xl mx-auto px-5 lg:px-8 grid md:grid-cols-2 gap-12 items-center relative z-10">
+      <div class="space-y-8">
+        <h1 class="text-4xl md:text-5xl lg:text-6xl font-bold leading-tight">
+          Understand Your Body.<br>
+          <span class="text-emerald-600">Eat Smarter.</span>
+        </h1>
+        <p class="text-xl text-gray-700 max-w-xl">
+          Scan medical reports → Get AI-powered analysis & personalized food plans with full calorie, macro & micro breakdowns.
+        </p>
+        <div class="flex flex-wrap gap-4">
+          <button id="openAuthModalHero" class="px-8 py-4 bg-emerald-600 text-white font-semibold rounded-xl shadow-lg hover:bg-emerald-700 transform hover:-translate-y-1 transition">Get Started Free</button>
+          <button onclick="openReportModal()" class="px-8 py-4 bg-white border-2 border-emerald-600 text-emerald-700 font-semibold rounded-xl hover:bg-emerald-50 transition flex items-center gap-3 shadow-md">
+            <span class="text-2xl">📄</span> Upload Medical Report
+          </button>
+        </div>
+        <p class="text-lg italic text-gray-600 pt-4">
+          Our goal: Empower every Indian to prevent & reverse health issues through intelligent, joyful nutrition.
+        </p>
+      </div>
+      <div class="relative hidden md:block group">
+  
+        <div class="absolute -top-20 -right-20 w-64 h-64 bg-emerald-200/30 rounded-full blur-3xl animate-pulse"></div>
+        <div class="absolute -bottom-20 -left-10 w-48 h-48 bg-cyan-200/20 rounded-full blur-3xl"></div>
+      
+        <div class="absolute -top-10 -left-16 bg-white/80 backdrop-blur-md p-4 rounded-2xl shadow-xl border border-emerald-100 z-20 animate-[float_5s_ease-in-out_infinite]">
+          <div class="flex items-center gap-3">
+            <div class="w-2 h-2 bg-emerald-500 rounded-full animate-ping"></div>
+            <div class="text-[10px] font-bold text-slate-500 uppercase tracking-tighter">Vitamin D3: Low</div>
+          </div>
+        </div>
+      
+        <div class="absolute top-1/2 -right-20 bg-white/80 backdrop-blur-md p-4 rounded-2xl shadow-xl border border-cyan-100 z-20 animate-[float_6s_ease-in-out_infinite_1s]">
+          <div class="flex items-center gap-2">
+            <span class="text-lg">🫚</span>
+            <div class="text-[10px] font-bold text-slate-500 uppercase">Add Ginger +12% Absorb</div>
+          </div>
+        </div>
+      
+        <div class="absolute -bottom-6 -right-10 bg-slate-900 p-4 rounded-2xl shadow-2xl z-20 transform rotate-3 border border-slate-700">
+          <div class="text-emerald-400 font-mono text-xs">GOAL: 2,400 kcal</div>
+          <div class="w-24 h-1.5 bg-slate-700 rounded-full mt-2 overflow-hidden">
+            <div class="w-3/4 h-full bg-emerald-500"></div>
+          </div>
+        </div>
+      
+        <div class="relative z-10 bg-white/40 backdrop-blur-2xl border border-white/50 rounded-[3rem] p-8 shadow-[0_20px_50px_rgba(0,0,0,0.05)] transition-all duration-700 group-hover:shadow-emerald-200/40">
+          
+          <div class="relative h-72 rounded-[2rem] bg-slate-50 border border-emerald-100 overflow-hidden mb-6 group">
+            <div class="absolute inset-0 opacity-[0.05]" style="background-image: linear-gradient(#065f46 1px, transparent 1px), linear-gradient(90deg, #065f46 1px, transparent 1px); background-size: 30px 30px;"></div>
+            
+            <div class="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-transparent via-emerald-400 to-transparent shadow-[0_0_20px_#10b981] z-20 animate-[scan_4s_ease-in-out_infinite]"></div>
+      
+            <div class="absolute inset-0 flex items-center justify-center">
+              <div class="relative">
+                <div class="absolute -inset-12 border-2 border-dashed border-emerald-200 rounded-full animate-[spin_10s_linear_infinite]"></div>
+                <div class="relative w-24 h-24 bg-white rounded-3xl shadow-lg flex items-center justify-center text-4xl group-hover:scale-110 transition-transform duration-500">
+                  🥗
+                </div>
+              </div>
+            </div>
+      
+            <div class="absolute bottom-0 w-full bg-white/80 backdrop-blur-sm border-t border-emerald-100 p-3 flex justify-between items-center">
+              <span class="text-[9px] font-mono text-emerald-600 font-bold uppercase">System.Ready()</span>
+              <span class="text-[9px] font-mono text-slate-400 tracking-widest animate-pulse">88% ANALYZED</span>
+            </div>
+          </div>
+      
+          <div class="px-2">
+            <h3 class="text-3xl font-black text-slate-800 leading-none mb-3 font-[Poppins]">Precision <br><span class="text-emerald-500">Aahar.</span></h3>
+            <p class="text-slate-500 text-sm leading-relaxed">
+              We turn clinical data into <span class="font-bold text-slate-700">personalized fuel</span>. No generic plans, just science-backed Indian nutrition.
+            </p>
+          </div>
+        </div>
+      </div>
+      
+      <style>
+      @keyframes scan {
+        0%, 100% { top: 5%; opacity: 0; }
+        10%, 90% { opacity: 1; }
+        50% { top: 95%; }
+      }
+      
+      @keyframes float {
+        0%, 100% { transform: translateY(0px) translateX(0px); }
+        50% { transform: translateY(-15px) translateX(5px); }
+      }
+      
+      @keyframes spin-slow {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+      }
+      </style>
+  </section>
+
+<!-- FEATURES -->
+<section id="features" class="py-24 bg-white">
+  <div class="max-w-7xl mx-auto px-5 lg:px-8">
+    <h2 class="text-4xl md:text-5xl font-bold text-center mb-16 text-emerald-800">Powerful Features</h2>
+    
+    <div class="grid md:grid-cols-3 gap-10">
+      
+<!-- Medical Report Scanner Card -->
+<div class="card-3d bg-gray-50 rounded-3xl p-8 shadow-lg hover:shadow-xl transition flex flex-col">
+  <div class="w-16 h-16 bg-emerald-100 rounded-2xl flex items-center justify-center mb-6 text-4xl">📄</div>
+  <h3 class="text-2xl font-bold mb-4">Medical Report Scanner</h3>
+  <p class="text-gray-600 flex-1">
+    AI reads your blood reports, detects deficiencies and suggests exact Indian foods to fix them.
+  </p>
+  <button onclick="openReportModal()" 
+          class="mt-8 w-full py-4 bg-emerald-600 text-white font-semibold rounded-2xl hover:bg-emerald-700 transition">
+    Upload Report Now
+  </button>
+</div>
+
+      <!-- 2. Smart BMI & Calorie Planner -->
+      <div class="card-3d bg-gray-50 rounded-3xl p-8 shadow-lg hover:shadow-xl transition flex flex-col">
+        <div class="w-16 h-16 bg-cyan-100 rounded-2xl flex items-center justify-center mb-6 text-4xl">⚖️</div>
+        <h3 class="text-2xl font-bold mb-4">Smart BMI & Calorie Planner</h3>
+        <p class="text-gray-600 flex-1">
+          Input your age, height & weight to get accurate BMI and personalized daily calorie target.
+        </p>
+        <button onclick="goToBMICalculator()" 
+                class="mt-8 w-full py-4 bg-emerald-600 text-white font-semibold rounded-2xl hover:bg-emerald-700 transition">
+          Calculate Now
+        </button>
+      </div>
+
+      <!-- 3. Food Label Scanner -->
+      <div class="card-3d bg-gray-50 rounded-3xl p-8 shadow-lg hover:shadow-xl transition flex flex-col">
+        <div class="w-16 h-16 bg-purple-100 rounded-2xl flex items-center justify-center mb-6 text-4xl">📦</div>
+        <h3 class="text-2xl font-bold mb-4">Food Label Scanner</h3>
+        <p class="text-gray-600 flex-1">
+          Scan any packaged food label and get instant health rating with harmful ingredients detection.
+        </p>
+        <button onclick="goToFoodLabelScanner()" 
+                class="mt-8 w-full py-4 bg-emerald-600 text-white font-semibold rounded-2xl hover:bg-emerald-700 transition">
+          Scan Label Now
+        </button>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+  <section class="py-20 bg-white">
+    <div class="max-w-7xl mx-auto px-6">
+      <div class="mb-12 text-center">
+        <h2 class="text-4xl font-black text-slate-800 font-[Poppins] mb-4">India's Hidden Hunger</h2>
+        <p class="text-slate-500 max-w-2xl mx-auto">The stats are alarming. Most of us are functionally deficient without even knowing it. Here is the data.</p>
+      </div>
+  
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-6 h-auto md:h-[600px]">
+        
+        <div class="md:col-span-8 bg-emerald-50 rounded-[2.5rem] p-10 flex flex-col justify-between border border-emerald-100 relative overflow-hidden group">
+          <div class="absolute -right-10 -top-10 w-64 h-64 bg-emerald-200/40 rounded-full blur-3xl group-hover:scale-110 transition-transform duration-700"></div>
+          <div class="relative z-10">
+            <span class="bg-emerald-600 text-white text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-widest">Fact Check #01</span>
+            <h3 class="text-5xl font-black text-emerald-900 mt-6 leading-tight">70% to 90% <br><span class="text-emerald-600">of Indians</span></h3>
+            <p class="text-emerald-800/70 mt-4 text-lg max-w-md">Are deficient in **Vitamin D**, despite being a sunny country. Long indoor hours and skin melanin make absorption difficult.</p>
+          </div>
+          <div class="relative z-10 flex items-center gap-4 mt-8">
+              <div class="h-1 w-full bg-emerald-200 rounded-full overflow-hidden">
+                  <div class="h-full bg-emerald-600 w-[85%]"></div>
+              </div>
+              <span class="font-bold text-emerald-900">85% Avg</span>
+          </div>
+        </div>
+  
+        <div class="md:col-span-4 bg-slate-900 rounded-[2.5rem] p-10 text-white flex flex-col justify-between border border-slate-800 relative overflow-hidden">
+          <div class="absolute inset-0 opacity-20" style="background-image: radial-gradient(#10b981 0.5px, transparent 0.5px); background-size: 15px 15px;"></div>
+          <div class="relative z-10">
+            <span class="border border-emerald-500 text-emerald-400 text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-widest">Fact Check #02</span>
+            <h3 class="text-3xl font-bold mt-6 leading-tight font-[Poppins]">The B12 <br>Void</h3>
+          </div>
+          <div class="relative z-10">
+              <div class="text-6xl mb-4">🥛</div>
+              <p class="text-slate-400 text-sm leading-relaxed">Nearly <span class="text-white font-bold">47% of Indians</span> lack Vitamin B12. Since it's mainly in animal products, the Indian vegetarian diet often falls short.</p>
+          </div>
+        </div>
+  
+        <div class="md:col-span-4 bg-white rounded-[2.5rem] p-8 border border-slate-100 shadow-xl shadow-slate-200/50 flex flex-col justify-center text-center group hover:-translate-y-2 transition-transform duration-500">
+          <div class="text-4xl mb-2 group-hover:scale-110 transition-transform">🩸</div>
+          <h4 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Iron Deficiency</h4>
+          <p class="text-2xl font-black text-slate-800 leading-tight">Every 2nd Indian Woman</p>
+          <p class="text-slate-500 text-xs mt-2">is anemic (NFHS-5). This leads to chronic fatigue and low immunity.</p>
+        </div>
+  
+        <div class="md:col-span-5 bg-cyan-50 rounded-[2.5rem] p-8 border border-cyan-100 flex items-center gap-6 group">
+          <div class="w-20 h-20 bg-white rounded-2xl shadow-lg flex items-center justify-center text-3xl group-hover:rotate-6 transition-transform">🍗</div>
+          <div>
+            <h4 class="text-cyan-900 font-bold text-lg">9 out of 10 Indians</h4>
+            <p class="text-cyan-800/60 text-xs mt-1">Consume **inadequate protein**. We are a carbohydrate-heavy nation, leaving our muscles and metabolism weak.</p>
+          </div>
+        </div>
+  
+        <div class="md:col-span-3 bg-emerald-600 rounded-[2.5rem] p-8 text-white flex flex-col items-center justify-center text-center">
+          <p class="text-[10px] font-bold uppercase tracking-widest opacity-80 mb-4">The Aahar Mission</p>
+          <p class="text-xl font-bold font-[Poppins]">Fixing the <br>Data Gap.</p>
+          <button class="mt-4 bg-white text-emerald-600 text-[10px] font-black px-4 py-2 rounded-full uppercase">Join the movement</button>
+        </div>
+  
+      </div>
+    </div>
+  </section>
+
+  <!-- SIDEBAR -->
+  <div id="sidebar" class="sidebar fixed top-0 right-0 h-full w-80 bg-white/95 backdrop-blur-md shadow-2xl z-50 overflow-y-auto">
+    <div class="p-6">
+      <div class="flex justify-between items-center mb-8">
+        <h3 class="text-2xl font-bold text-emerald-600">Aahar</h3>
+        <button id="closeSidebar" class="text-3xl">×</button>
+      </div>
+      <div class="space-y-6">
+        <div id="sidebarUserInfo" class="bg-emerald-50 p-5 rounded-xl hidden">
+          <p class="font-medium" id="sidebarUsername">Welcome, User</p>
+          <p class="text-sm text-gray-600 mt-1">Ashta, MP</p>
+        </div>
+        <ul class="space-y-4 font-medium">
+          <li><a href="#" class="hover:text-emerald-600">My Reports</a></li>
+          <li><a href="#" class="hover:text-emerald-600">Saved Plans</a></li>
+          <li><a href="#" class="hover:text-emerald-600">Progress</a></li>
+          <li><a href="#" class="hover:text-emerald-600">Settings</a></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+<!-- IMPRESSIVE FOOTER -->
+<footer class="bg-gradient-to-br from-emerald-950 via-emerald-900 to-slate-950 text-white py-16">
+  <div class="max-w-7xl mx-auto px-5 lg:px-8">
+    <div class="grid md:grid-cols-12 gap-12">
+      
+      <!-- Brand Column -->
+      <div class="md:col-span-5">
+        <div class="flex items-center gap-3 mb-6">
+          <div class="w-10 h-10 bg-emerald-500 rounded-2xl flex items-center justify-center text-2xl">🥗</div>
+          <h2 class="text-4xl font-bold tracking-tight">Aahar</h2>
+        </div>
+        <p class="text-emerald-200 text-lg leading-relaxed max-w-md">
+          Empowering Indians to eat smarter, heal naturally, and live healthier through intelligent nutrition.
+        </p>
+        <p class="mt-8 text-emerald-300 text-sm">
+          Made with ❤️ for a healthier Bharat
+        </p>
+      </div>
+
+      <!-- Quick Links -->
+      <div class="md:col-span-2">
+        <h3 class="font-semibold text-emerald-400 mb-6 text-lg">Product</h3>
+        <ul class="space-y-4 text-emerald-100">
+          <li><a href="bmi-calculator.html" class="hover:text-white transition">BMI Calculator</a></li>
+          <li><a href="food-label-scanner.html" class="hover:text-white transition">Food Label Scanner</a></li>
+          <li><a href="report-analysis.html" class="hover:text-white transition">Report Analysis</a></li>
+          <li><a href="#" class="hover:text-white transition">Personalized Meal Plans</a></li>
+        </ul>
+      </div>
+
+      <!-- Company -->
+      <div class="md:col-span-2">
+        <h3 class="font-semibold text-emerald-400 mb-6 text-lg">Company</h3>
+        <ul class="space-y-4 text-emerald-100">
+          <li><a href="blog.html" class="hover:text-white transition">Blog</a></li>
+          <li><a href="contact.html" class="hover:text-white transition">Contact Us</a></li>
+          <li><a href="#" class="hover:text-white transition">About Us</a></li>
+          <li><a href="#" class="hover:text-white transition">Careers</a></li>
+        </ul>
+      </div>
+
+      <!-- Legal & Support -->
+      <div class="md:col-span-3">
+        <h3 class="font-semibold text-emerald-400 mb-6 text-lg">Support</h3>
+        <ul class="space-y-4 text-emerald-100">
+          <li><a href="#" class="hover:text-white transition">Help Center</a></li>
+          <li><a href="#" class="hover:text-white transition">Privacy Policy</a></li>
+          <li><a href="#" class="hover:text-white transition">Terms of Service</a></li>
+          <li><a href="#" class="hover:text-white transition">Feedback</a></li>
+        </ul>
+
+        <!-- Newsletter -->
+        <div class="mt-10">
+          <p class="text-emerald-300 text-sm font-medium mb-3">Stay Updated</p>
+          <div class="flex">
+            <input type="email" id="newsletterEmail" 
+                   class="flex-1 px-5 py-3 bg-white/10 border border-emerald-700 rounded-l-2xl focus:outline-none text-white placeholder:text-emerald-400"
+                   placeholder="Your email">
+            <button onclick="subscribeNewsletter()" 
+                    class="px-6 bg-emerald-600 hover:bg-emerald-500 rounded-r-2xl font-medium transition">
+              Join
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Bar -->
+    <div class="border-t border-emerald-800 mt-16 pt-8 flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-emerald-400">
+      <p>© 2026 Aahar Nutrition Pvt. Ltd. • Made in India 🇮🇳</p>
+      <div class="flex gap-6">
+        <a href="#" class="hover:text-white transition">Instagram</a>
+        <a href="#" class="hover:text-white transition">LinkedIn</a>
+        <a href="#" class="hover:text-white transition">YouTube</a>
+        <a href="#" class="hover:text-white transition">Twitter</a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+  <!-- REPORT UPLOAD MODAL -->
+  <div id="reportModal" class="fixed inset-0 z-[120] hidden items-center justify-center bg-black/70 backdrop-blur-md">
+    <div class="bg-white rounded-3xl max-w-lg w-full mx-4 p-8">
+      <div class="flex justify-between items-center mb-6">
+        <h2 class="text-2xl font-bold text-emerald-800">Upload Medical Report</h2>
+        <button onclick="closeReportModal()" class="text-3xl text-gray-400 hover:text-gray-600">×</button>
+      </div>
+      <div id="uploadArea" class="upload-area border-4 border-dashed border-emerald-300 rounded-2xl p-12 text-center cursor-pointer">
+        <div class="text-6xl mb-4">📤</div>
+        <p class="text-lg font-medium text-gray-700">Drop your report here or</p>
+        <label class="mt-4 inline-block px-8 py-3.5 bg-emerald-600 text-white rounded-2xl cursor-pointer hover:bg-emerald-700">
+          Choose File (PDF / JPG / PNG)
+          <input type="file" id="reportFile" accept=".pdf,.jpg,.jpeg,.png" class="hidden" onchange="handleFileSelect(event)">
+        </label>
+      </div>
+      <div id="uploadStatus" class="hidden mt-8 text-center">
+        <div class="animate-spin w-10 h-10 border-4 border-emerald-600 border-t-transparent rounded-full mx-auto"></div>
+        <p class="mt-4 text-emerald-700 font-medium">Analyzing your report...</p>
+      </div>
+      <button onclick="closeReportModal()" class="mt-8 w-full py-3 border border-gray-300 rounded-xl text-gray-600 hover:bg-gray-50">Cancel</button>
+    </div>
+  </div>
+
+
+  <!-- AUTH MODAL -->
+  <div id="authModal" class="fixed inset-0 z-[100] hidden items-center justify-center bg-black/70 backdrop-blur-md">
+    <div class="bg-white rounded-3xl max-w-md w-full mx-4 p-8 relative">
+      <button id="closeModal" class="absolute top-5 right-5 text-gray-500 hover:text-gray-800 text-3xl">×</button>
+
+      <h1 class="text-3xl font-bold text-center text-emerald-800 mb-2">AAHAR</h1>
+      <p id="modalSubtitle" class="text-center text-gray-600 mb-8">Sign in to your nutrition dashboard</p>
+
+      <div class="space-y-5">
+        <input id="fullNameInput" type="text" placeholder="Full Name" class="w-full px-5 py-3 border border-gray-300 rounded-2xl focus:ring-2 focus:ring-emerald-500 focus:border-transparent">
+        <input id="emailInput" type="email" placeholder="Email address" class="w-full px-5 py-3 border border-gray-300 rounded-2xl focus:ring-2 focus:ring-emerald-500 focus:border-transparent">
+        <input id="passwordInput" type="password" placeholder="Password" class="w-full px-5 py-3 border border-gray-300 rounded-2xl focus:ring-2 focus:ring-emerald-500 focus:border-transparent">
+      </div>
+
+      <button id="submitBtn" class="mt-6 w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-4 rounded-2xl transition">
+        Sign In
+      </button>
+
+      <p class="text-center mt-6 text-sm text-gray-600">
+        <span id="toggleText">New to AAHAR?</span>
+        <button id="toggleMode" class="text-emerald-700 font-semibold hover:underline ml-1">Create account</button>
+      </p>
+
+      <p id="errorMessage" class="text-red-600 text-center mt-4 text-sm hidden"></p>
+    </div>
+  </div>
+
+
+<script>
+    // ====================== SIDEBAR ======================
+    const toggle = document.getElementById('sidebarToggle');
+    const sidebar = document.getElementById('sidebar');
+    const closeBtn = document.getElementById('closeSidebar');
+    if (toggle && sidebar && closeBtn) {
+      toggle.addEventListener('click', () => sidebar.classList.add('open'));
+      closeBtn.addEventListener('click', () => sidebar.classList.remove('open'));
+    }
+
+    // ====================== AUTHENTICATION ======================
+    let isSignupMode = false;
+
+    const loginBtn = document.getElementById('openAuthModalLogin');
+    const signupBtn = document.getElementById('openAuthModalSignup');
+    const heroBtn = document.getElementById('openAuthModalHero');
+
+    const modal = document.getElementById('authModal');
+    const closeModalBtn = document.getElementById('closeModal');
+    const toggleModeBtn = document.getElementById('toggleMode');
+    const toggleText = document.getElementById('toggleText');
+    const submitBtn = document.getElementById('submitBtn');
+    const fullNameInput = document.getElementById('fullNameInput');
+    const emailInput = document.getElementById('emailInput');
+    const passwordInput = document.getElementById('passwordInput');
+    const errorMsg = document.getElementById('errorMessage');
+    const subtitle = document.getElementById('modalSubtitle');
+
+    function updateModalUI() {
+      if (isSignupMode) {
+        subtitle.textContent = "Create your personalized nutrition account";
+        submitBtn.textContent = "Create Account";
+        toggleText.textContent = "Already have an account?";
+        toggleModeBtn.textContent = "Sign In";
+        fullNameInput.style.display = 'block';
+      } else {
+        subtitle.textContent = "Sign in to your nutrition dashboard";
+        submitBtn.textContent = "Sign In";
+        toggleText.textContent = "New to AAHAR?";
+        toggleModeBtn.textContent = "Create account";
+        fullNameInput.style.display = 'none';
+      }
+      errorMsg.classList.add('hidden');
+    }
+
+    function goToBMICalculator() {
+      window.location.href = "/bmi-calculator.html";
+    }
+
+    function goToFoodLabelScanner() {
+      window.location.href = "/food-label-scanner.html";
+    }
+    
+    // Open modal from all buttons
+    [loginBtn, signupBtn, heroBtn].forEach(btn => {
+      if (btn) {
+        btn.addEventListener('click', () => {
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+          updateModalUI();
+        });
+      }
+    });
+
+    closeModalBtn.addEventListener('click', () => {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    });
+
+    toggleModeBtn.addEventListener('click', () => {
+      isSignupMode = !isSignupMode;
+      updateModalUI();
+    });
+
+    // ====================== LOGIN / REGISTER HANDLER (FIXED) ======================
+    submitBtn.addEventListener('click', async () => {
+      const fullName = fullNameInput.value.trim();
+      const email = emailInput.value.trim();
+      const password = passwordInput.value.trim();
+
+      // ✅ Validation
+      if (!email || !password) {
+        errorMsg.textContent = "Email and password are required";
+        errorMsg.classList.remove('hidden');
+        return;
+      }
+      if (isSignupMode && !fullName) {
+        errorMsg.textContent = "Full name is required";
+        errorMsg.classList.remove('hidden');
+        return;
+      }
+
+      errorMsg.classList.add('hidden');
+
+      // Disable button to prevent double-submit
+      submitBtn.disabled = true;
+      submitBtn.textContent = isSignupMode ? "Creating..." : "Signing in...";
+
+      try {
+        const url = isSignupMode
+          ? "/register"
+          : "/login";
+
+        const body = isSignupMode
+          ? { username: fullName, email, password }
+          : { email, password };
+
+        console.log("Sending request to:", url, body);
+
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include", // 🔥 Required for session cookies
+          body: JSON.stringify(body)
+        });
+
+        // 🔴 Handle HTTP-level errors (400, 500, etc.) BEFORE reading body
+        if (!res.ok) {
+          const errorText = await res.text();
+          console.error("Server error:", res.status, errorText);
+          errorMsg.textContent = errorText || `Server error (${res.status}). Check backend logs.`;
+          errorMsg.classList.remove('hidden');
+          return;
+        }
+
+        const data = await res.text();
+        console.log("Response:", data);
+
+        // ❌ Check for backend-level error messages in 200 responses
+        const lowerData = data.toLowerCase();
+        if (
+          lowerData.includes("already exists") ||
+          lowerData.includes("does not exist") ||
+          lowerData.includes("invalid password") ||
+          lowerData.includes("invalid email") ||
+          lowerData.includes("error")
+        ) {
+          errorMsg.textContent = data;
+          errorMsg.classList.remove('hidden');
+          return;
+        }
+
+        // ✅ SUCCESS FLOW
+        if (isSignupMode) {
+          alert("✅ Account created successfully! Please login now.");
+          isSignupMode = false;
+          updateModalUI();
+          // Clear fields after signup
+          fullNameInput.value = '';
+          emailInput.value = '';
+          passwordInput.value = '';
+        } else {
+          // Login successful — redirect to dashboard
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          setTimeout(() => {
+            window.location.href = "/dashboard.html";
+          }, 300);
+        }
+
+      } catch (err) {
+        console.error("Fetch error:", err);
+        errorMsg.textContent = "❌ Cannot connect to server. Make sure backend is running (node app.js)";
+        errorMsg.classList.remove('hidden');
+      } finally {
+        // Re-enable button always
+        submitBtn.disabled = false;
+        submitBtn.textContent = isSignupMode ? "Create Account" : "Sign In";
+      }
+    });
+
+    // ====================== REPORT UPLOAD ======================
+    function openReportModal() {
+      document.getElementById('reportModal').classList.remove('hidden');
+      document.getElementById('reportModal').classList.add('flex');
+    }
+
+    function closeReportModal() {
+      document.getElementById('reportModal').classList.add('hidden');
+      document.getElementById('reportModal').classList.remove('flex');
+    }
+
+    const uploadArea = document.getElementById('uploadArea');
+    if (uploadArea) {
+      uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.classList.add('dragover'); });
+      uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('dragover'));
+      uploadArea.addEventListener('drop', e => {
+        e.preventDefault();
+        uploadArea.classList.remove('dragover');
+        handleFile(e.dataTransfer.files[0]);
+      });
+    }
+
+    async function handleFileSelect(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      document.getElementById('uploadStatus').classList.remove('hidden');
+
+      try {
+        let text = '';
+        if (file.type === 'application/pdf') {
+          text = await extractTextFromPDF(file);
+        } else {
+          const reader = new FileReader();
+          reader.onload = async () => {
+            text = await performOCR(reader.result);
+            processReportImproved(text);
+          };
+          reader.readAsDataURL(file);
+          return;
+        }
+        processReportImproved(text);
+      } catch (err) {
+        alert("Error processing file. Please try again.");
+        closeReportModal();
+      }
+    }
+
+    async function extractTextFromPDF(file) {
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let fullText = '';
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        fullText += content.items.map(item => item.str).join(' ') + '\n';
+      }
+      return fullText;
+    }
+
+    async function performOCR(imageData) {
+      const { data: { text } } = await Tesseract.recognize(imageData, 'eng');
+      return text;
+    }
+
+    function processReportImproved(text) {
+      const lower = text.toLowerCase();
+      const issues = [];
+      const deficiencies = [];
+
+      if (lower.includes("vitamin d") && (lower.includes("low") || lower.includes("deficient") || lower.includes("insufficient") || lower.includes("<20") || lower.includes("<30"))) {
+        deficiencies.push("Vitamin D Deficiency");
+      }
+
+      if ((lower.includes("iron") || lower.includes("hemoglobin") || lower.includes("hb")) && 
+          (lower.includes("low") || lower.includes("deficient") || lower.includes("anemia") || lower.includes("below normal"))) {
+        deficiencies.push("Iron Deficiency / Anemia");
+      }
+
+      if (lower.includes("vitamin b12") && (lower.includes("low") || lower.includes("deficient") || lower.includes("insufficient"))) {
+        deficiencies.push("Vitamin B12 Deficiency");
+      }
+
+      if (lower.includes("bp") || lower.includes("blood pressure") || lower.includes("hypertension")) {
+        issues.push("High Blood Pressure");
+      }
+      if (lower.includes("glucose") || lower.includes("blood sugar") || lower.includes("diabetes") || lower.includes("hb a1c")) {
+        issues.push("Elevated Blood Sugar / Diabetes Risk");
+      }
+      if (lower.includes("cholesterol") || lower.includes("ldl") || lower.includes("triglycerides")) {
+        issues.push("High Cholesterol");
+      }
+
+      const finalIssues = issues.length ? issues : ["No major clinical issues detected in report"];
+      const finalDeficiencies = deficiencies.length ? deficiencies : [];
+
+      localStorage.setItem('latestReportAnalysis', JSON.stringify({
+        reportDate: new Date().toISOString(),
+        issues: finalIssues
+      }));
+
+      localStorage.setItem('reportDeficiencies', JSON.stringify(finalDeficiencies));
+
+      closeReportModal();
+      setTimeout(() => window.location.href = "/report-analysis.html", 600);
+    }
+
+    // BMI Form
+    const bmiForm = document.getElementById('bmiForm');
+    if (bmiForm) {
+      bmiForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        const gender = document.getElementById('gender').value;
+        const age = parseInt(document.getElementById('age').value);
+        const height = parseFloat(document.getElementById('height').value);
+        const weight = parseFloat(document.getElementById('weight').value);
+        const activity = parseFloat(document.getElementById('activity').value);
+
+        if (!age || !height || !weight) {
+          alert("Please fill all required fields.");
+          return;
+        }
+
+        const heightM = height / 100;
+        const bmi = (weight / (heightM ** 2)).toFixed(1);
+
+        let bmr = gender === 'male' 
+          ? 10*weight + 6.25*height - 5*age + 5 
+          : 10*weight + 6.25*height - 5*age - 161;
+
+        const maintenance = Math.round(bmr * activity);
+
+        localStorage.setItem('bmiValue', bmi);
+        localStorage.setItem('maintenanceCals', maintenance);
+
+        window.location.href = "/bmi-results.html";
+      });
+    }
+
+    // Smooth page load transition
+    window.addEventListener('load', () => {
+        document.body.classList.add('loaded');
+    });
+
+    // Smooth navigation when clicking links/buttons
+    function smoothNavigate(url) {
+        document.body.style.opacity = '0';
+        setTimeout(() => {
+            window.location.href = url;
+        }, 300);
+    }
+  </script>
+
+  <link href="https://cdn.jsdelivr.net/npm/@n8n/chat/dist/style.css" rel="stylesheet" />
+  <script type="module">
+    import { createChat } from 'https://cdn.jsdelivr.net/npm/@n8n/chat/dist/chat.bundle.es.js';
+
+    createChat({
+      webhookUrl: 'https://sameerthakur140704.app.n8n.cloud/webhook/9c037790-702a-4f3c-b773-a820dee411f5/chat'
+    });
+  </script>
+</body>
+</html>

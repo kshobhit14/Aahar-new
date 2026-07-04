@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Report Analysis – Aahar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Open Sans', system-ui, sans-serif; }
+    h1, h2, h3 { font-family: 'Poppins', sans-serif; }
+    /* Smooth Page Transitions */
+body {
+    opacity: 0;
+    transition: opacity 0.4s ease-in-out;
+}
+
+body.loaded {
+    opacity: 1;
+}
+
+/* Optional: Add a slight slide effect */
+.page-transition {
+    animation: fadeSlideIn 0.5s ease forwards;
+}
+
+@keyframes fadeSlideIn {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+  </style>
+</head>
+<body class="bg-gray-50 min-h-screen py-12">
+
+  <div class="max-w-5xl mx-auto px-6">
+    <h1 class="text-4xl font-bold text-emerald-800 mb-2">Your Medical Report Analysis</h1>
+    <p id="analysisDate" class="text-gray-600 mb-10"></p>
+
+    <div class="grid md:grid-cols-2 gap-8">
+      <!-- Key Findings -->
+      <div class="bg-white rounded-3xl shadow-xl p-8">
+        <h2 class="text-2xl font-bold mb-6 flex items-center gap-3">🔍 Key Findings</h2>
+        <div id="issuesList" class="space-y-4"></div>
+        
+        <!-- Merged Deficiencies Section -->
+        <div id="deficienciesSection" class="mt-10 pt-8 border-t border-gray-100">
+          <h3 class="font-semibold text-lg mb-4 flex items-center gap-2">
+            🛠️ Detected Deficiencies
+          </h3>
+          <div id="deficienciesList" class="space-y-4"></div>
+        </div>
+      </div>
+
+      <!-- AI Food Recommendations -->
+      <div class="bg-white rounded-3xl shadow-xl p-8">
+        <h2 class="text-2xl font-bold mb-6">🥗 AI Food Recommendations</h2>
+        <div id="suggestions" class="space-y-6 text-gray-700"></div>
+      </div>
+    </div>
+
+    <div class="mt-12 text-center">
+      <button onclick="generateMealPlan()" 
+              class="px-12 py-5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-2xl text-lg shadow-lg transition-all">
+        Generate My Personalized 7-Day Meal Plan →
+      </button>
+    </div>
+
+    <div class="mt-8 flex flex-col sm:flex-row justify-center gap-4">
+      <a href="/index.html" class="px-6 py-3 bg-gray-200 text-gray-800 font-semibold rounded-xl hover:bg-gray-300 transition-colors text-center">
+          Back to Home
+      </a>
+      
+      <button onclick="saveReportAndGoToDashboard()" class="px-6 py-3 bg-emerald-600 text-white font-semibold rounded-xl shadow-sm hover:bg-emerald-700 transition-colors text-center flex items-center justify-center gap-2">
+          Save to Dashboard 
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+              <path fill-rule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clip-rule="evenodd" />
+          </svg>
+      </button>
+  </div>
+  </div>
+
+  <script>
+    const analysis = JSON.parse(localStorage.getItem('latestReportAnalysis') || '{}');
+    const deficiencies = JSON.parse(localStorage.getItem('reportDeficiencies') || '[]');
+    async function saveReportToDb(defs) {
+        if (!defs || defs.length === 0) return;
+        
+        try {
+            await fetch('/api/save-report', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                // Use the exact deficiencies found by your current logic
+                body: JSON.stringify({ 
+                    deficiencies: defs, 
+                    notes: "Analysis from Report Page" 
+                }),
+                credentials: 'include' 
+            });
+            console.log("Report saved to database.");
+        } catch (err) {
+            console.error("Database sync failed:", err);
+        }
+    }
+    // Set analysis date
+    document.getElementById('analysisDate').textContent = 
+      `Analyzed on ${new Date(analysis.reportDate || Date.now()).toLocaleDateString('en-IN')}`;
+
+    // Render Key Issues
+    document.getElementById('issuesList').innerHTML = (analysis.issues || []).map(issue => 
+      `<div class="flex gap-3">
+         <span class="text-red-500 mt-0.5">⚠️</span>
+         <p class="font-medium">${issue}</p>
+       </div>`
+    ).join('');
+
+    // Render Deficiencies (Merged & Clean)
+    if (deficiencies.length > 0) {
+      document.getElementById('deficienciesList').innerHTML = deficiencies.map(def => 
+        `<div class="flex gap-3">
+           <span class="text-amber-500">🛠️</span>
+           <p class="font-medium">${def}</p>
+         </div>`
+      ).join('');
+    } else {
+      document.getElementById('deficienciesSection').innerHTML = `
+        <h3 class="font-semibold text-lg mb-4 text-green-600">No deficiencies detected ✅</h3>
+        <p class="text-gray-600">Your report looks good!</p>
+      `;
+    }
+
+    // AI Food Recommendations (based on deficiencies)
+    let suggestionHTML = '';
+    if (deficiencies.includes("Vitamin D Deficiency")) {
+      suggestionHTML += `
+        <div class="bg-emerald-50 p-5 rounded-2xl">
+          <strong>Vitamin D:</strong> 15–20 mins sunlight daily + fortified milk, mushrooms, egg yolk, fatty fish
+        </div>`;
+    }
+    if (deficiencies.includes("Iron Deficiency / Anemia")) {
+      suggestionHTML += `
+        <div class="bg-emerald-50 p-5 rounded-2xl">
+          <strong>Iron:</strong> Palak (spinach), dal, ragi, beetroot, pomegranate + vitamin C (lemon) for better absorption
+        </div>`;
+    }
+
+    document.getElementById('suggestions').innerHTML = suggestionHTML || 
+      '<p class="text-green-600 font-medium">No major deficiencies detected. Keep up the great work! 🌿</p>';
+
+    function generateMealPlan() {
+      localStorage.setItem('fromReport', 'true');
+      window.location.href = '/target-calories.html';
+    }
+    // Smooth page load transition
+    window.addEventListener('load', () => {
+        document.body.classList.add('loaded');
+    });
+
+    // Smooth navigation when clicking links/buttons
+    function smoothNavigate(url) {
+        document.body.style.opacity = '0';
+        
+        setTimeout(() => {
+            window.location.href = url;
+        }, 300);   // 300ms delay for fade-out effect
+    }
+    async function saveReportAndGoToDashboard() {
+    // 1. Grab the deficiencies. 
+    // (Ensure your scanner script saves them to localStorage like this before loading this page)
+    const deficiencies = JSON.parse(localStorage.getItem('reportDeficiencies')) || ["Low Iron", "Low Vitamin D", "Low Vitamin B12"]; 
+    const notes = "User reviewed and saved from Analysis Page";
+
+    try {
+        // 2. Send to backend
+        const response = await fetch('/api/save-report', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({
+                deficiencies: deficiencies,
+                notes: notes
+            })
+        });
+
+        // 3. Redirect on success
+        if (response.ok) {
+            window.location.href = '/dashboard.html';
+        } else {
+            const errorText = await response.text();
+            alert("Failed to save report: " + errorText);
+        }
+    } catch (err) {
+        console.error("Save error:", err);
+        alert("Server connection failed. Is app.js running?");
+    }
+}
+  </script>
+</body>
+</html>

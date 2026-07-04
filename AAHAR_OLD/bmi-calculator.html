@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>BMI Calculator – Aahar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Open+Sans:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Open Sans', system-ui, sans-serif; }
+    h1, h2, h3 { font-family: 'Poppins', sans-serif; }
+    
+    .input-field {
+      transition: all 0.3s ease;
+    }
+    .input-field:focus {
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.15);
+      border-color: #10b981;
+    }
+    /* Smooth Page Transitions */
+    body {
+        opacity: 0;
+        transition: opacity 0.4s ease-in-out;
+    }
+
+    body.loaded {
+        opacity: 1;
+    }
+
+    /* Optional: Add a slight slide effect */
+    .page-transition {
+        animation: fadeSlideIn 0.5s ease forwards;
+    }
+
+    @keyframes fadeSlideIn {
+        from {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-cyan-50 to-emerald-50 min-h-screen flex items-center justify-center p-6">
+
+  <div class="max-w-lg w-full bg-white rounded-3xl shadow-2xl overflow-hidden">
+    
+    <div class="bg-emerald-600 text-white px-8 py-10 text-center">
+      <div class="flex justify-center mb-4">
+        <div class="w-16 h-16 bg-white/20 backdrop-blur-md rounded-2xl flex items-center justify-center text-4xl">
+          ⚖️
+        </div>
+      </div>
+      <h1 class="text-3xl font-bold">BMI & Calorie Calculator</h1>
+      <p class="mt-2 text-emerald-100">Get your personalized daily calorie target in seconds</p>
+    </div>
+
+    <div class="p-8 md:p-10">
+      <form id="bmiForm" class="space-y-7">
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-3">Gender</label>
+          <div class="grid grid-cols-2 gap-4">
+            <button type="button" onclick="selectGender(this, 'male')" 
+                    id="maleBtn"
+                    class="gender-btn py-4 border-2 border-emerald-200 rounded-2xl font-medium hover:border-emerald-600 transition active:scale-95">
+              👨 Male
+            </button>
+            <button type="button" onclick="selectGender(this, 'female')" 
+                    id="femaleBtn"
+                    class="gender-btn py-4 border-2 border-emerald-200 rounded-2xl font-medium hover:border-emerald-600 transition active:scale-95">
+              👩 Female
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Age (years)</label>
+            <input type="number" id="age" min="10" max="120" 
+                   class="input-field w-full px-5 py-4 border border-gray-300 rounded-2xl focus:outline-none text-lg"
+                   placeholder="30" required>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Weight (kg)</label>
+            <input type="number" id="weight" min="30" max="300" step="0.1"
+                   class="input-field w-full px-5 py-4 border border-gray-300 rounded-2xl focus:outline-none text-lg"
+                   placeholder="70" required>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Height (cm)</label>
+            <input type="number" id="height" min="100" max="250"
+                   class="input-field w-full px-5 py-4 border border-gray-300 rounded-2xl focus:outline-none text-lg"
+                   placeholder="175" required>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-3">Activity Level</label>
+          <select id="activity" 
+                  class="input-field w-full px-5 py-4 border border-gray-300 rounded-2xl focus:outline-none text-base">
+            <option value="1.2">Sedentary (Desk job, little exercise)</option>
+            <option value="1.375" selected>Lightly Active (Light exercise 1-3 days/week)</option>
+            <option value="1.55">Moderately Active (Exercise 3-5 days/week)</option>
+            <option value="1.725">Very Active (Hard exercise 6-7 days/week)</option>
+            <option value="1.9">Super Active (Athlete / Physical job)</option>
+          </select>
+        </div>
+
+        <button type="submit" 
+                class="w-full py-6 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-3xl text-xl shadow-lg transition-all duration-300 mt-4">
+          Calculate My BMI & Target Calories
+        </button>
+      </form>
+    </div>
+
+    <div class="bg-gray-50 px-8 py-5 text-center text-sm text-gray-500 border-t">
+      Takes only 10 seconds • Results saved securely to your account
+    </div>
+  </div>
+
+  <script>
+    let selectedGender = 'male';
+
+    function selectGender(btn, gender) {
+      selectedGender = gender;
+      
+      // Reset all buttons
+      document.querySelectorAll('.gender-btn').forEach(b => {
+        b.classList.remove('border-emerald-600', 'bg-emerald-50');
+        b.classList.add('border-emerald-200');
+      });
+      
+      // Highlight selected
+      btn.classList.add('border-emerald-600', 'bg-emerald-50');
+    }
+
+    // Set default gender on load
+    window.onload = () => {
+      document.getElementById('maleBtn').classList.add('border-emerald-600', 'bg-emerald-50');
+    };
+
+    // Form Submission with Database Integration
+    document.getElementById('bmiForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+
+      const age = parseInt(document.getElementById('age').value);
+      const height = parseFloat(document.getElementById('height').value);
+      const weight = parseFloat(document.getElementById('weight').value);
+      const activity = parseFloat(document.getElementById('activity').value);
+
+      if (!age || !height || !weight) {
+        alert("Please fill all fields correctly.");
+        return;
+      }
+
+      const heightM = height / 100;
+      const bmi = (weight / (heightM * heightM)).toFixed(1);
+
+      let bmr = selectedGender === 'male' 
+        ? 10 * weight + 6.25 * height - 5 * age + 5 
+        : 10 * weight + 6.25 * height - 5 * age - 161;
+
+      const maintenanceCals = Math.round(bmr * activity);
+      const bmiCategory = getBMICategory(bmi);
+
+      // Save to localStorage (kept for quick UI loading)
+      localStorage.setItem('bmiValue', bmi);
+      localStorage.setItem('maintenanceCals', maintenanceCals);
+      localStorage.setItem('bmiCategory', bmiCategory);
+
+      // NEW: Save to Database!
+      try {
+          const response = await fetch('http://localhost:3000/api/save-metrics', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({
+                  age: age,
+                  weight: weight,
+                  height: height,
+                  bmi: bmi,
+                  maintenance_cals: maintenanceCals,
+                  bmi_category: bmiCategory
+              })
+          });
+
+          if (response.status === 401) {
+              console.log("User not logged in. Data saved locally only.");
+          } else if (!response.ok) {
+              console.error("Failed to save metrics to database.");
+          }
+      } catch (error) {
+          console.error("Database connection error:", error);
+      }
+
+      // Smooth Redirect to results
+      window.location.href='/bmi-results.html';
+    });
+
+    function getBMICategory(bmi) {
+      if (bmi < 18.5) return "Underweight";
+      if (bmi < 24.9) return "Normal weight";
+      if (bmi < 29.9) return "Overweight";
+      return "Obese";
+    }
+
+    // Smooth page load transition
+    window.addEventListener('load', () => {
+        document.body.classList.add('loaded');
+    });
+
+    // Smooth navigation when clicking links/buttons
+    function smoothNavigate(url) {
+        document.body.style.opacity = '0';
+        setTimeout(() => {
+            window.location.href = url;
+        }, 300);
+    }
+  </script>
+</body>
+</html>

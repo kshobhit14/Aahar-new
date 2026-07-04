@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Your BMI Results – Aahar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Open+Sans:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Open Sans', system-ui, sans-serif; }
+    h1, h2, h3 { font-family: 'Poppins', sans-serif; }
+    /* Smooth Page Transitions */
+body {
+    opacity: 0;
+    transition: opacity 0.4s ease-in-out;
+}
+
+body.loaded {
+    opacity: 1;
+}
+
+/* Optional: Add a slight slide effect */
+.page-transition {
+    animation: fadeSlideIn 0.5s ease forwards;
+}
+
+@keyframes fadeSlideIn {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+  </style>
+</head>
+<body class="bg-gradient-to-br from-cyan-50 to-emerald-50 min-h-screen flex items-center justify-center p-6">
+
+  <div class="max-w-4xl w-full bg-white rounded-3xl shadow-2xl overflow-hidden">
+
+    <!-- Header -->
+    <div class="bg-emerald-600 text-white px-8 py-12 text-center">
+      <h1 class="text-4xl md:text-5xl font-bold mb-3">Your BMI Results</h1>
+      <p class="text-xl opacity-90" id="subtitle">Next step: Choose your goal</p>
+    </div>
+
+    <!-- Results Cards -->
+    <div class="p-10 md:p-16">
+      <div class="grid md:grid-cols-2 gap-8 mb-16">
+        
+        <!-- BMI Card -->
+        <div class="bg-gray-50 rounded-3xl p-10 text-center">
+          <div class="text-7xl md:text-8xl font-extrabold text-emerald-700 mb-4" id="bmiDisplay">--</div>
+          <p class="text-2xl font-semibold text-gray-800">Your BMI</p>
+          <p id="bmiCategory" class="mt-3 text-lg font-medium"></p>
+        </div>
+
+        <!-- Maintenance Calories Card -->
+        <div class="bg-emerald-50 rounded-3xl p-10 text-center">
+          <div class="text-7xl md:text-8xl font-extrabold text-emerald-700 mb-4" id="maintenanceDisplay">--</div>
+          <p class="text-2xl font-semibold text-gray-800">Maintenance Calories</p>
+          <p class="text-emerald-600 font-medium">per day</p>
+        </div>
+      </div>
+
+      <!-- Goal Selection -->
+      <h2 class="text-3xl md:text-4xl font-bold text-center text-gray-800 mb-12">What is your goal?</h2>
+
+      <div class="grid sm:grid-cols-3 gap-8">
+        
+        <button onclick="selectGoal('maintain')" 
+                class="goal-btn p-10 bg-white border-2 border-gray-200 rounded-3xl hover:border-emerald-600 hover:shadow-xl transition-all text-center">
+          <div class="text-6xl mb-6">⚖️</div>
+          <h3 class="text-2xl font-bold mb-3">Maintain</h3>
+          <p class="text-gray-600">Stay at current weight</p>
+        </button>
+
+        <button onclick="selectGoal('lose')" 
+                class="goal-btn p-10 bg-white border-2 border-gray-200 rounded-3xl hover:border-emerald-600 hover:shadow-xl transition-all text-center">
+          <div class="text-6xl mb-6">↓</div>
+          <h3 class="text-2xl font-bold mb-3">Lose Weight</h3>
+          <p class="text-gray-600">Burn fat sustainably</p>
+        </button>
+
+        <button onclick="selectGoal('gain')" 
+                class="goal-btn p-10 bg-white border-2 border-gray-200 rounded-3xl hover:border-emerald-600 hover:shadow-xl transition-all text-center">
+          <div class="text-6xl mb-6">↑</div>
+          <h3 class="text-2xl font-bold mb-3">Gain Weight</h3>
+          <p class="text-gray-600">Build muscle & strength</p>
+        </button>
+
+      </div>
+      <div class="mt-6 flex justify-center w-full">
+        <a href="/index.html" class="px-6 py-3 bg-gray-200 text-gray-800 font-semibold rounded-xl shadow-sm hover:bg-gray-300 transition-colors flex items-center justify-center gap-2">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clip-rule="evenodd" />
+            </svg>
+            Back to Home
+        </a>
+    </div>
+    </div>
+  </div>
+
+  <script>
+    // Get stored values
+    const bmiValue = localStorage.getItem('bmiValue') || '--';
+    const maintenanceCals = localStorage.getItem('maintenanceCals') || '--';
+    const bmiCategory = localStorage.getItem('bmiCategory') || '';
+    const fromReport = localStorage.getItem('fromReport') === 'true';
+    const deficiencies = JSON.parse(localStorage.getItem('reportDeficiencies') || '[]');
+
+    // Display BMI and Calories
+    document.getElementById('bmiDisplay').textContent = bmiValue;
+    document.getElementById('maintenanceDisplay').textContent = maintenanceCals + ' kcal';
+
+    // Show BMI Category with color
+    const categoryEl = document.getElementById('bmiCategory');
+    if (bmiCategory) {
+      categoryEl.textContent = bmiCategory;
+      if (bmiCategory.includes('Normal')) {
+        categoryEl.className = 'mt-3 text-lg font-medium text-emerald-600';
+      } else if (bmiCategory.includes('Over')) {
+        categoryEl.className = 'mt-3 text-lg font-medium text-orange-600';
+      } else if (bmiCategory.includes('Under')) {
+        categoryEl.className = 'mt-3 text-lg font-medium text-blue-600';
+      } else {
+        categoryEl.className = 'mt-3 text-lg font-medium text-red-600';
+      }
+    }
+
+    // Smart subtitle when coming from report
+    if (fromReport && deficiencies.length > 0) {
+      document.getElementById('subtitle').innerHTML = `
+        Report detected: <span class="text-amber-300">${deficiencies.join(', ')}</span><br>
+        Choose your goal to get a customized meal plan
+      `;
+    }
+
+    function selectGoal(goal) {
+      localStorage.setItem('selectedGoal', goal);
+      window.location.href = '/target-calories.html';
+    }
+    // Smooth page load transition
+    window.addEventListener('load', () => {
+        document.body.classList.add('loaded');
+    });
+
+    // Smooth navigation when clicking links/buttons
+    function smoothNavigate(url) {
+        document.body.style.opacity = '0';
+        
+        setTimeout(() => {
+            window.location.href = url;
+        }, 300);   // 300ms delay for fade-out effect
+    }
+  </script>
+</body>
+</html>

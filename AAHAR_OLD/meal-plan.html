@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Your 7-Day Meal Plan – Aahar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Open+Sans:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    /* Smooth Page Transitions */
+    body {
+        opacity: 0;
+        transition: opacity 0.4s ease-in-out;
+    }
+
+    body.loaded {
+        opacity: 1;
+    }
+
+    /* Optional: Add a slight slide effect */
+    .page-transition {
+        animation: fadeSlideIn 0.5s ease forwards;
+    }
+
+    @keyframes fadeSlideIn {
+        from {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+  </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+  <header class="bg-emerald-600 text-white py-10 text-center">
+    <h1 class="text-4xl md:text-5xl font-bold">Your Personalized 7-Day Meal Plan</h1>
+    <p class="text-xl mt-3 opacity-90" id="planHeader">Loading your plan...</p>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-6 py-12">
+    <div class="flex flex-wrap justify-center gap-6 mb-12">
+      <button onclick="exportToPDF()" 
+              class="px-8 py-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl shadow-lg transition flex items-center gap-3 text-lg">
+        Export as PDF
+      </button>
+
+      <button onclick="saveAndRedirect()" 
+              class="px-8 py-4 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl shadow-lg transition flex items-center gap-3 text-lg">
+        Save & Go to Dashboard
+      </button>
+      <a href="/index.html" class="px-6 py-3 bg-gray-200 text-gray-800 font-semibold rounded-full hover:bg-gray-300 transition-colors flex items-center gap-2">
+        Back to Home
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clip-rule="evenodd" />
+        </svg>
+    </a>  
+    </div>
+
+    <div class="grid gap-8 md:grid-cols-2 lg:grid-cols-3" id="planGrid"></div>
+  </main>
+
+
+  <script>
+    const target = parseInt(localStorage.getItem('finalTargetCalories')) || 2200;
+    const preference = localStorage.getItem('foodPreference') || 'veg';
+    const isVeg = preference === 'veg';
+    const deficiencies = JSON.parse(localStorage.getItem('reportDeficiencies') || '[]');
+
+    // Header
+    document.getElementById('planHeader').innerHTML = `
+      Daily Target: <strong>${target} kcal</strong> • ${isVeg ? 'Vegetarian' : 'Non-Vegetarian'}
+      ${deficiencies.length ? `<br><span class="text-amber-300">Addressing: ${deficiencies.join(', ')}</span>` : ''}
+    `;
+
+    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+    // Unique meals for 7 days - Vegetarian
+    const vegMeals = [
+      { breakfast: "Moong Dal Cheela (2) + Mint Chutney + Curd", lunch: "Brown Rice + Dal Tadka + Mixed Veg Sabzi + Salad", dinner: "2 Roti + Paneer Bhurji + Palak Sabzi" },
+      { breakfast: "Oats Upma with Veggies + Banana + Yogurt", lunch: "Rajma + Jeera Rice + Cucumber Raita", dinner: "Jowar Roti + Chole + Onion Salad" },
+      { breakfast: "Besan Cheela + Green Chutney + Apple", lunch: "Vegetable Pulao + Curd + Papad", dinner: "2 Roti + Baingan Bharta + Moong Dal" },
+      { breakfast: "Idli (4) + Sambar + Coconut Chutney", lunch: "Kadhi Pakora + Steamed Rice + Salad", dinner: "Paneer Butter Masala + Naan + Jeera Aloo" },
+      { breakfast: "Daliya Khichdi + Buttermilk", lunch: "Quinoa Khichdi + Stir-fried Veggies + Dal", dinner: "Bhindi Masala + 2 Roti + Masoor Dal" },
+      { breakfast: "Rava Upma + Banana + Green Tea", lunch: "Vegetable Biryani + Boondi Raita", dinner: "Lauki Kofta Curry + 2 Paratha + Salad" },
+      { breakfast: "Poha with Peanuts + Curd + Papaya", lunch: "Aloo Matar + 2 Paratha + Curd", dinner: "Mixed Dal + Roti + Beetroot Sabzi" }
+    ];
+
+    // Unique meals for 7 days - Non-Vegetarian
+    const nonVegMeals = [
+      { breakfast: "Egg Bhurji + 2 Paratha + Banana", lunch: "Chicken Curry + Rice + Roti + Raita", dinner: "Fish Curry + Quinoa + Veggies" },
+      { breakfast: "Anda Paratha (2) + Curd + Mango", lunch: "Mutton Rogan Josh + Jeera Rice + Salad", dinner: "Egg Masala + 3 Roti + Dal Tadka" },
+      { breakfast: "Chicken Keema Sandwich + Milk", lunch: "Butter Chicken + Naan + Cucumber Salad", dinner: "Prawn Masala + Brown Rice" },
+      { breakfast: "Masala Omelette + Toast + Orange Juice", lunch: "Keema Matar + Paratha + Onion Raita", dinner: "Chicken Biryani + Boondi Raita" },
+      { breakfast: "Boiled Eggs (2) + 2 Roti + Curd", lunch: "Fish Fry + Dal + Rice + Salad", dinner: "Mutton Curry + 2 Paratha + Lauki Sabzi" },
+      { breakfast: "Egg Roll + Green Chutney", lunch: "Chicken Do Pyaza + Jeera Rice", dinner: "Tandoori Chicken + Mint Chutney + Salad" },
+      { breakfast: "Scrambled Eggs + Poha + Tea", lunch: "Egg Curry + Brown Rice + Stir-fry", dinner: "Chicken Tikka Masala + Naan + Raita" }
+    ];
+
+    const selectedMeals = isVeg ? vegMeals : nonVegMeals;
+
+    const grid = document.getElementById('planGrid');
+
+    days.forEach((day, i) => {
+      const meal = selectedMeals[i];
+
+      const card = document.createElement('div');
+      card.className = 'bg-white rounded-3xl shadow-xl overflow-hidden border border-gray-100';
+      card.innerHTML = `
+        <div class="bg-gradient-to-r from-emerald-600 to-teal-600 text-white px-6 py-5">
+          <h3 class="text-xl font-bold">${day}</h3>
+        </div>
+        <div class="p-6 space-y-6">
+          <div>
+            <p class="text-sm font-semibold text-emerald-700 uppercase mb-1">Breakfast</p>
+            <p class="text-lg">${meal.breakfast}</p>
+          </div>
+          <div>
+            <p class="text-sm font-semibold text-emerald-700 uppercase mb-1">Lunch</p>
+            <p class="text-lg">${meal.lunch}</p>
+          </div>
+          <div>
+            <p class="text-sm font-semibold text-emerald-700 uppercase mb-1">Dinner</p>
+            <p class="text-lg">${meal.dinner}</p>
+          </div>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+
+    // Export to PDF
+    function exportToPDF() {
+      document.querySelectorAll('button').forEach(b => b.style.display = 'none');
+      window.print();
+      setTimeout(() => document.querySelectorAll('button').forEach(b => b.style.display = ''), 1000);
+    }
+
+    async function saveAndRedirect() {
+        // 1. We MUST use underscores here to perfectly match the backend & database!
+        // 2. Do NOT use JSON.stringify on the array here, let the fetch body do it once.
+        const finalData = {
+            target_calories: target, 
+            preference: isVeg ? 'veg' : 'nonveg',
+            plan_data: days.map((day, i) => ({
+                day: day,
+                breakfast: selectedMeals[i].breakfast,
+                lunch: selectedMeals[i].lunch,
+                dinner: selectedMeals[i].dinner
+            }))
+        };
+
+        try {
+            const response = await fetch('/api/save-plan', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include', 
+                body: JSON.stringify(finalData) // Stringified ONLY once here
+            });
+
+            if (response.ok) {
+                alert("✅ Meal plan saved permanently to your account!");
+                window.location.href = '/dashboard.html';
+            } else {
+                const errorText = await response.text();
+                alert("Failed to save: " + errorText);
+            }
+        } catch (err) {
+            console.error("Fetch error:", err);
+            alert("Server connection failed. Is your backend running?");
+        }
+    }
+
+    // Smooth page load transition
+    window.addEventListener('load', () => {
+        document.body.classList.add('loaded');
+    });
+
+    // Smooth navigation when clicking links/buttons
+    function smoothNavigate(url) {
+        document.body.style.opacity = '0';
+        setTimeout(() => {
+            window.location.href = url;
+        }, 300);
+    }
+  </script>
+
+  <style media="print">
+    button { display: none !important; }
+    body { background: white; color: black; }
+  </style>
+</body>
+</html>

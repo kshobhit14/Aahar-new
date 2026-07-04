@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Your Calorie Target – Aahar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Open+Sans:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    /* Smooth Page Transitions */
+body {
+    opacity: 0;
+    transition: opacity 0.4s ease-in-out;
+}
+
+body.loaded {
+    opacity: 1;
+}
+
+/* Optional: Add a slight slide effect */
+.page-transition {
+    animation: fadeSlideIn 0.5s ease forwards;
+}
+
+@keyframes fadeSlideIn {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+  </style>
+</head>
+<body class="bg-gradient-to-br from-emerald-50 to-cyan-50 min-h-screen flex items-center justify-center p-6">
+
+  <div class="max-w-4xl w-full bg-white rounded-3xl shadow-2xl overflow-hidden">
+    <div class="bg-emerald-600 text-white px-8 py-12 text-center">
+      <h1 class="text-4xl md:text-5xl font-bold mb-4">Your Daily Target</h1>
+      <p class="text-xl opacity-90" id="subTitle">One last step: choose your food style</p>
+    </div>
+
+    <div class="p-10 md:p-16 text-center">
+      <div class="mb-16">
+        <div class="text-7xl md:text-8xl font-extrabold text-emerald-700 mb-4" id="finalCals">--</div>
+        <p class="text-2xl font-semibold text-gray-800 mb-4" id="goalTitle"></p>
+        <p class="text-xl text-gray-700 max-w-3xl mx-auto" id="goalDesc"></p>
+      </div>
+
+      <h2 class="text-3xl font-bold text-gray-800 mb-10">Food Preference</h2>
+      <div class="grid sm:grid-cols-2 gap-10 max-w-3xl mx-auto">
+        <button onclick="choosePreference('veg')" 
+                class="p-16 bg-emerald-50 hover:bg-emerald-100 border-2 border-emerald-200 rounded-3xl transition-all shadow-lg hover:shadow-xl">
+          <div class="text-8xl mb-6">🌱</div>
+          <h3 class="text-3xl font-bold mb-3">Vegetarian</h3>
+          <p class="text-xl text-gray-600">Pure veg Indian meals</p>
+        </button>
+
+        <button onclick="choosePreference('nonveg')" 
+                class="p-16 bg-orange-50 hover:bg-orange-100 border-2 border-orange-200 rounded-3xl transition-all shadow-lg hover:shadow-xl">
+          <div class="text-8xl mb-6">🍗</div>
+          <h3 class="text-3xl font-bold mb-3">Non-Vegetarian</h3>
+          <p class="text-xl text-gray-600">Includes eggs, chicken, fish</p>
+        </button>
+      </div>
+      <div class="mt-6 flex justify-center w-full">
+        <a href="/index.html" class="px-6 py-3 bg-gray-200 text-gray-800 font-semibold rounded-xl shadow-sm hover:bg-gray-300 transition-colors flex items-center justify-center gap-2">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clip-rule="evenodd" />
+            </svg>
+            <span>Back to Home</span>
+        </a>
+    </div>
+    </div>
+  </div>
+
+  <script>
+    const goal = localStorage.getItem('selectedGoal') || 'maintain';
+    const maintenance = parseInt(localStorage.getItem('maintenanceCals')) || 2200;
+    const deficiencies = JSON.parse(localStorage.getItem('reportDeficiencies') || '[]');
+    const fromReport = localStorage.getItem('fromReport') === 'true';
+
+    let target = maintenance;
+    let title = "Maintenance Mode";
+    let desc = "Eat around your maintenance calories to stay at your current healthy weight.";
+
+    if (goal === 'lose') {
+      target = Math.max(1200, Math.round(maintenance * 0.82)); // safe deficit
+      title = "Weight Loss Mode";
+      desc = `Aim for ~${target} kcal/day for safe, sustainable fat loss (~0.5 kg/week).`;
+    } else if (goal === 'gain') {
+      target = Math.round(maintenance * 1.18);
+      title = "Weight Gain Mode";
+      desc = `Aim for ~${target} kcal/day to support healthy muscle & weight gain.`;
+    }
+
+    // If coming from report, slightly adjust message
+    if (fromReport) {
+      document.getElementById('subTitle').innerHTML = `Based on your report + BMI • ${deficiencies.length ? deficiencies.join(', ') : 'No major deficiencies'}`;
+    }
+
+    document.getElementById('finalCals').textContent = target;
+    document.getElementById('goalTitle').textContent = title;
+    document.getElementById('goalDesc').textContent = desc;
+
+    localStorage.setItem('finalTargetCalories', target);
+
+    function choosePreference(type) {
+      localStorage.setItem('foodPreference', type);
+      window.open('meal-plan.html', '_blank');
+    }
+    // Smooth page load transition
+    window.addEventListener('load', () => {
+        document.body.classList.add('loaded');
+    });
+
+    // Smooth navigation when clicking links/buttons
+    function smoothNavigate(url) {
+        document.body.style.opacity = '0';
+        
+        setTimeout(() => {
+            window.location.href = url;
+        }, 300);   // 300ms delay for fade-out effect
+    }
+  </script>
+</body>
+</html>

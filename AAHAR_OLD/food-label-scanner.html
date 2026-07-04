@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Scan Food Label – Aahar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/tesseract.js@v5.1.0/dist/tesseract.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Open+Sans:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Open Sans', system-ui, sans-serif; }
+    h1, h2, h3 { font-family: 'Poppins', sans-serif; }
+    .upload-area { 
+      border: 4px dashed #10b981; 
+      transition: all 0.3s;
+    }
+    .upload-area.dragover { 
+      background-color: #ecfdf5; 
+      border-color: #059669; 
+    }
+  </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+  <nav class="bg-white shadow-sm sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+      <a href="/index.html" class="text-3xl font-bold text-emerald-600">Aahar</a>
+      <a href="/index.html" class="text-emerald-600 hover:text-emerald-700 font-medium">← Back to Home</a>
+    </div>
+  </nav>
+
+  <div class="max-w-4xl mx-auto px-6 py-12">
+    <h1 class="text-4xl font-bold text-center text-emerald-800 mb-2">Scan Packaged Food Label</h1>
+    <p class="text-center text-gray-600 mb-10">Upload a clear photo of any food packet to get instant health rating</p>
+
+    <!-- Upload Area -->
+    <div id="uploadArea" class="upload-area border-4 border-dashed border-emerald-400 rounded-3xl p-16 text-center cursor-pointer mb-8">
+      <div class="text-7xl mb-6">📸</div>
+      <p class="text-2xl font-medium text-gray-700">Drop food label photo here or</p>
+      <label class="mt-6 inline-flex items-center px-10 py-4 bg-emerald-600 text-white rounded-2xl cursor-pointer hover:bg-emerald-700 transition">
+        Choose Image (JPG / PNG)
+        <input type="file" id="labelFile" accept="image/*" class="hidden" onchange="handleFileSelect(event)">
+      </label>
+      <p class="text-xs text-gray-500 mt-4">Tip: Good lighting and clear text works best</p>
+    </div>
+
+    <!-- Processing -->
+    <div id="status" class="hidden text-center py-12">
+      <div class="animate-spin w-12 h-12 border-4 border-emerald-600 border-t-transparent rounded-full mx-auto"></div>
+      <p class="mt-6 text-emerald-700 font-medium">Analyzing label with AI... Please wait</p>
+    </div>
+
+    <!-- Result -->
+    <div id="result" class="hidden bg-white rounded-3xl shadow-2xl p-8">
+      <div class="flex justify-between items-start mb-8">
+        <div class="flex-1">
+          <h2 class="text-3xl font-bold text-gray-800" id="productName">Packaged Food Item</h2>
+          <p class="text-gray-500 mt-1" id="brand">Brand / Category</p>
+        </div>
+        <div class="text-right">
+          <div class="text-7xl font-extrabold text-emerald-600" id="healthScore">8.5</div>
+          <p class="text-sm font-medium text-emerald-700">Health Score</p>
+        </div>
+      </div>
+
+      <div class="mb-8">
+        <h3 class="font-semibold text-red-600 mb-4 flex items-center gap-2">
+          <span class="text-xl">🚫</span> Harmful / Concerning Ingredients Detected
+        </h3>
+        <div id="harmfulList" class="space-y-3"></div>
+      </div>
+
+      <div class="bg-emerald-50 rounded-2xl p-6 mb-8">
+        <h3 class="font-semibold text-emerald-800 mb-3 flex items-center gap-2">
+          <span class="text-xl">✅</span> Recommendation for You
+        </h3>
+        <p id="recommendation" class="text-gray-700 leading-relaxed"></p>
+      </div>
+
+      <div class="flex gap-4">
+        <button onclick="scanAgain()" 
+                class="flex-1 py-4 border border-gray-300 rounded-2xl font-medium hover:bg-gray-50 transition">
+          Scan Another Label
+        </button>
+        <button onclick="window.location.href='/index.html'" 
+                class="flex-1 py-4 bg-emerald-600 text-white rounded-2xl font-medium hover:bg-emerald-700 transition">
+          Back to Home
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function handleFileSelect(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      processLabel(file);
+    }
+
+    async function processLabel(file) {
+      document.getElementById('uploadArea').classList.add('hidden');
+      document.getElementById('status').classList.remove('hidden');
+
+      try {
+        const { data: { text } } = await Tesseract.recognize(file, 'eng', {
+          logger: m => console.log(m)
+        });
+
+        const rawText = text.trim();
+        const lowerText = rawText.toLowerCase();
+
+        // Clean and extract product name (removed garbled text logic)
+        let productName = "Packaged Food Item";
+        const lines = rawText.split('\n')
+          .map(line => line.trim())
+          .filter(line => line.length > 5);
+
+        if (lines.length > 0) {
+          productName = lines[0]
+            .replace(/[^a-zA-Z0-9\s&-]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+        }
+
+        // Health Score & Harmful Ingredients
+        let score = 10;
+        const harmful = [];
+
+        if (lowerText.includes('trans fat') || lowerText.includes('hydrogenated')) {
+          score -= 4; harmful.push("Trans Fat");
+        }
+        if (lowerText.includes('high fructose') || lowerText.includes('hfcs')) {
+          score -= 3; harmful.push("High Fructose Corn Syrup");
+        }
+        if (lowerText.includes('sodium nitrite') || lowerText.includes('sodium nitrate')) {
+          score -= 2.5; harmful.push("Sodium Nitrite");
+        }
+        if (lowerText.includes('msg') || lowerText.includes('monosodium glutamate')) {
+          score -= 2; harmful.push("MSG");
+        }
+        if (lowerText.includes('artificial color') || lowerText.includes('fd&c')) {
+          score -= 2; harmful.push("Artificial Colors");
+        }
+        if (lowerText.includes('sugar') && (lowerText.match(/sugar.*[0-9]+/i) || lowerText.includes('added sugar'))) {
+          score -= 2; harmful.push("High Added Sugar");
+        }
+        if (lowerText.includes('palm oil')) {
+          score -= 1; harmful.push("Palm Oil");
+        }
+
+        score = Math.max(1, Math.round(score));
+
+        // Recommendation
+        let recommendation = score >= 8 
+          ? "Excellent choice! This product is quite healthy."
+          : score >= 6 
+            ? "Moderate choice. Limit intake due to some concerning ingredients."
+            : "Not the best option. Contains several harmful additives. Consider healthier alternatives.";
+
+        // Render Result
+        document.getElementById('productName').textContent = productName;
+        document.getElementById('healthScore').textContent = score + "/10";
+
+        const harmfulHTML = harmful.length 
+          ? harmful.map(item => `
+              <div class="flex items-center gap-3 bg-red-50 p-4 rounded-2xl">
+                <span class="text-red-500 text-xl">●</span>
+                <span class="font-medium">${item}</span>
+              </div>`).join('')
+          : `<div class="bg-green-50 p-4 rounded-2xl text-green-700 font-medium">No major harmful ingredients detected ✅</div>`;
+
+        document.getElementById('harmfulList').innerHTML = harmfulHTML;
+        document.getElementById('recommendation').textContent = recommendation;
+
+        // Save to history
+        const history = JSON.parse(localStorage.getItem('foodScanHistory') || '[]');
+        history.unshift({
+          date: new Date().toISOString(),
+          product: productName,
+          score: score,
+          harmful: harmful
+        });
+        localStorage.setItem('foodScanHistory', JSON.stringify(history.slice(0, 10)));
+
+        // Show result
+        document.getElementById('status').classList.add('hidden');
+        document.getElementById('result').classList.remove('hidden');
+
+      } catch (err) {
+        console.error(err);
+        alert("Could not read the label clearly. Please try a sharper photo.");
+        scanAgain();
+      }
+    }
+
+    function scanAgain() {
+      document.getElementById('result').classList.add('hidden');
+      document.getElementById('uploadArea').classList.remove('hidden');
+      document.getElementById('labelFile').value = '';
+    }
+
+    // Drag & Drop
+    const uploadArea = document.getElementById('uploadArea');
+    uploadArea.addEventListener('dragover', e => {
+      e.preventDefault();
+      uploadArea.classList.add('dragover');
+    });
+    uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('dragover'));
+    uploadArea.addEventListener('drop', e => {
+      e.preventDefault();
+      uploadArea.classList.remove('dragover');
+      if (e.dataTransfer.files.length) processLabel(e.dataTransfer.files[0]);
+    });
+  </script>
+</body>
+</html>
